@@ -8,6 +8,12 @@ Every change to Savings Planner, newest first. Each release is tagged `vX.Y.Z` o
 
 Versions before 1.0.0 are the early history, up to couple mode. Each pull request adds its entry here and bumps the version in `package.json`; the release is tagged automatically when it merges.
 
+## [2.0.1]
+
+### Changed
+
+- The roadmap has a new idea, **Itemised spending**: optionally enter your living costs item by item, each saying what it becomes in retirement and whether it's essential, so retirement spending, essential spending and spending while one of you works come from the list. The single total stays the default.
+
 ## [2.0.0]
 
 ### Changed
