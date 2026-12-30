@@ -14,6 +14,14 @@ import { createPortal } from 'react-dom';
 import { projectLifecycle, LIFECYCLE_CONSTANTS } from './ukLifecycle.js';
 import { legalStatePensionAge } from './ukLifecyclePerson.js';
 import { justMeInputs } from './justMe.js';
+import {
+  SPENDING_ITEM_NEW,
+  itemRetirement,
+  itemWorking,
+  spendingTotals,
+  startingItems,
+  withSpendingItems,
+} from './spending.js';
 import { solveCoverGap } from './ukProtection.js';
 import { NI_THRESHOLDS } from './ukNationalInsurance.js';
 import {
@@ -247,9 +255,12 @@ function personPots(v) {
 const SPENDING_SHIFT = { working: 0, halfway: 0.5, retirement: 1 };
 
 // Household spending (today's £) while one of you has retired and the other works.
+// With itemised spending, each item moves on its own (spendingWhileOneWorksReal).
 const spendingWhileOneWorksAmount = (p) =>
+  p.spendingWhileOneWorksReal ??
   p.annualLivingExpenses +
-  (SPENDING_SHIFT[p.spendingWhileOneWorks] ?? 0.5) * (p.targetNetExpenses - p.annualLivingExpenses);
+    (SPENDING_SHIFT[p.spendingWhileOneWorks] ?? 0.5) *
+      (p.targetNetExpenses - p.annualLivingExpenses);
 
 // The projection's profile: you, plus — in couple mode — your partner and the
 // household rules. `death` adds a "what if one of us dies?" scenario.
@@ -270,6 +281,7 @@ function buildProfile(p, death = null) {
     willsToEachOther: p.willsToEachOther,
     survivorSpendingShare: p.survivorSpendingPct / 100,
     spendingShiftAtFirstRetirement: SPENDING_SHIFT[p.spendingWhileOneWorks] ?? 0.5,
+    spendingWhileOneWorksReal: p.spendingWhileOneWorksReal ?? null,
     death,
     lifePolicies: buildLifePolicies(p),
   };
@@ -1854,7 +1866,17 @@ const eventIntroStyle = {
 // Shared bordered card for a single life event: label + ON/OFF toggle + remove,
 // with the event's value inputs supplied as children. Used by every editor in
 // Household › Events (windfalls, one-off expenses) and each person's working-hours changes.
-function EventCard({ accent, enabled, label, placeholder, onLabel, onToggle, onRemove, children }) {
+function EventCard({
+  accent,
+  enabled,
+  label,
+  placeholder,
+  onLabel,
+  onToggle,
+  onRemove,
+  removeTitle = 'Remove event',
+  children,
+}) {
   return (
     <div
       style={{
@@ -1885,32 +1907,34 @@ function EventCard({ accent, enabled, label, placeholder, onLabel, onToggle, onR
           style={{ ...eventInputStyle, width: 150, fontFamily: 'var(--font-body)' }}
         />
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <button
-            onClick={onToggle}
-            title={
-              enabled
-                ? 'Exclude this event from the projection'
-                : 'Include this event in the projection'
-            }
-            style={{
-              background: enabled ? accent : 'transparent',
-              border: `1px solid ${enabled ? accent : 'var(--border-bright)'}`,
-              borderRadius: 10,
-              color: enabled ? 'var(--accent-gold-text)' : 'var(--text-muted)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 9,
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              padding: '2px 8px',
-              cursor: 'pointer',
-              opacity: 1,
-            }}
-          >
-            {enabled ? 'ON' : 'OFF'}
-          </button>
+          {onToggle && (
+            <button
+              onClick={onToggle}
+              title={
+                enabled
+                  ? 'Exclude this event from the projection'
+                  : 'Include this event in the projection'
+              }
+              style={{
+                background: enabled ? accent : 'transparent',
+                border: `1px solid ${enabled ? accent : 'var(--border-bright)'}`,
+                borderRadius: 10,
+                color: enabled ? 'var(--accent-gold-text)' : 'var(--text-muted)',
+                fontFamily: 'var(--font-mono)',
+                fontSize: 9,
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                padding: '2px 8px',
+                cursor: 'pointer',
+                opacity: 1,
+              }}
+            >
+              {enabled ? 'ON' : 'OFF'}
+            </button>
+          )}
           <button
             onClick={onRemove}
-            title="Remove event"
+            title={removeTitle}
             style={{
               background: 'transparent',
               border: 'none',
@@ -2144,6 +2168,184 @@ function EventsEditor({ p, set }) {
 }
 
 // ── Life cover policies (Protection tab, couple mode) ───────────────────────
+// ── Itemised spending (Household > Spending) ─────────────────────────────────
+const SPENDING_ACCENT = '#38bdf8';
+// Slider ranges by how an item's amount is entered.
+const SPENDING_RANGE = {
+  month: { max: 3_000, step: 10, unit: '/mo' },
+  year: { max: 40_000, step: 100, unit: '/yr' },
+};
+
+function SpendingItemCard({ item, couple, onChange, onRemove }) {
+  const range = SPENDING_RANGE[item.per] ?? SPENDING_RANGE.month;
+  const fmt = (v) => `${fmtGBP(v)}${range.unit}`;
+  const working = itemWorking(item);
+  const retired = itemRetirement(item);
+  // Changing month ↔ year keeps the yearly amount.
+  const setPer = (per) => {
+    if (per === item.per) return;
+    const k = per === 'month' ? 1 / 12 : 12;
+    const round = (v) => Math.round(v * k * 100) / 100;
+    onChange({ per, amount: round(item.amount), retirementAmount: round(item.retirementAmount) });
+  };
+  return (
+    <EventCard
+      accent={SPENDING_ACCENT}
+      enabled
+      label={item.label}
+      placeholder="Item name"
+      onLabel={(v) => onChange({ label: v })}
+      onRemove={onRemove}
+      removeTitle="Remove item"
+    >
+      <Toggle
+        label="Amount per"
+        value={item.per}
+        optA={{ value: 'month', label: 'Month' }}
+        optB={{ value: 'year', label: 'Year' }}
+        onChange={setPer}
+      />
+      <Slider
+        label="Amount while working"
+        value={item.amount}
+        min={0}
+        max={range.max}
+        step={range.step}
+        format={fmt}
+        onChange={(v) => onChange({ amount: Math.max(0, v) })}
+        color={SPENDING_ACCENT}
+        allowInput
+        help="What you spend on this now, in today's money. It rises with inflation each year."
+      />
+      <Toggle
+        label="In retirement"
+        value={item.inRetirement}
+        optA={{ value: 'same', label: 'The same' }}
+        optB={{ value: 'different', label: 'Different' }}
+        optC={{ value: 'none', label: 'Nothing' }}
+        onChange={(v) =>
+          onChange(
+            v === 'different' && item.inRetirement !== 'different'
+              ? { inRetirement: v, retirementAmount: item.amount }
+              : { inRetirement: v }
+          )
+        }
+        help="What this becomes once you've retired: the same amount, a different amount (more travel, say), or nothing (commuting, work lunches). Your retirement spending is the total of these."
+      />
+      {item.inRetirement === 'different' && (
+        <Slider
+          label="Amount in retirement"
+          value={item.retirementAmount}
+          min={0}
+          max={range.max}
+          step={range.step}
+          format={fmt}
+          onChange={(v) => onChange({ retirementAmount: Math.max(0, v) })}
+          color={SPENDING_ACCENT}
+          allowInput
+          help="What you'll spend on this once you've retired, in today's money."
+        />
+      )}
+      <Toggle
+        label="Essential"
+        value={item.essential ? 'yes' : 'no'}
+        optA={{ value: 'yes', label: 'Yes' }}
+        optB={{ value: 'no', label: 'No' }}
+        onChange={(v) => onChange({ essential: v === 'yes' })}
+        help="Something you couldn't cut back on in a bad year, like bills and food. Your essential spending is the retirement amount of these items: the floor spending guardrails never go below, and what an annuity covers when sized to essential spending (Household > Retirement)."
+      />
+      {couple && (
+        <Toggle
+          label="While one of you works"
+          value={item.whileOneWorks}
+          optA={{ value: 'working', label: 'While working' }}
+          optB={{ value: 'halfway', label: 'Halfway' }}
+          optC={{ value: 'retirement', label: 'Retired' }}
+          onChange={(v) => onChange({ whileOneWorks: v })}
+          help="What this is once one of you has retired and the other still works: the amount while working, the amount in retirement, or halfway between. Commuting for the one still working might stay as it is, while holidays might wait until you've both retired."
+        />
+      )}
+      <div
+        style={{
+          color: 'var(--text-muted)',
+          fontSize: 11,
+          fontFamily: 'var(--font-body)',
+          marginTop: -8,
+        }}
+      >
+        {fmtGBP(working)} a year while working · {fmtGBP(retired)} in retirement
+        {item.essential ? ' · essential' : ''}
+      </div>
+    </EventCard>
+  );
+}
+
+function SpendingItemsEditor({ p, set, couple }) {
+  const items = p.spendingItems ?? [];
+  const update = (i, patch) =>
+    set('spendingItems')(items.map((item, j) => (j === i ? { ...item, ...patch } : item)));
+  const totals = spendingTotals(items);
+  const line = (label, value) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+      <span>{label}</span>
+      <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+        {fmtGBP(value)}
+      </span>
+    </div>
+  );
+  return (
+    <>
+      <InfoBox>
+        Your living costs item by item, in today&apos;s money. Leave out mortgage and debt payments:
+        they&apos;re under Household &gt; Home &amp; debts. The list starts from your totals in two
+        items; move amounts from those into the categories (from the Retirement Living Standards)
+        and add your own.
+      </InfoBox>
+      {items.map((item, i) => (
+        <SpendingItemCard
+          key={i}
+          item={item}
+          couple={couple}
+          onChange={(patch) => update(i, patch)}
+          onRemove={() => set('spendingItems')(items.filter((_, j) => j !== i))}
+        />
+      ))}
+      <AddEventButton
+        onClick={() => set('spendingItems')([...items, { ...SPENDING_ITEM_NEW }])}
+        label="+ Add an item"
+      />
+      <div
+        style={{
+          margin: '14px 0 20px',
+          padding: '10px 12px',
+          border: '1px solid var(--border)',
+          borderRadius: 8,
+          background: 'var(--bg-card)',
+          color: 'var(--text-secondary)',
+          fontSize: 12,
+          fontFamily: 'var(--font-body)',
+        }}
+      >
+        <div
+          style={{
+            fontSize: 11,
+            letterSpacing: '0.07em',
+            textTransform: 'uppercase',
+            fontWeight: 500,
+            marginBottom: 8,
+          }}
+        >
+          Totals a year
+        </div>
+        {line('Living costs while working', totals.livingCosts)}
+        {line('Retirement spending', totals.retirement)}
+        {line('Essential spending', totals.essential)}
+        {couple && line('While one of you works', totals.whileOneWorks)}
+      </div>
+    </>
+  );
+}
+
 function LifePolicyCard({ policy: pol, onChange, onRemove }) {
   const enabled = pol.enabled !== false;
   return (
@@ -3016,7 +3218,18 @@ function BaseRateNote({ rate, goTo }) {
 // The settings for one tab. Person tabs (You, Partner) get that person's
 // inputs as `p` / `set`; the Household and Assumptions tabs the shared ones.
 // `couple`: planning with a partner. `goTo(scope, tab)` opens another tab.
-function TabContent({ tab, p, set, derived, topUp, annuity, dbSummary, couple = false, goTo }) {
+function TabContent({
+  tab,
+  p,
+  set,
+  setMany,
+  derived,
+  topUp,
+  annuity,
+  dbSummary,
+  couple = false,
+  goTo,
+}) {
   switch (tab) {
     case 'Personal':
       return (
@@ -3454,60 +3667,95 @@ function TabContent({ tab, p, set, derived, topUp, annuity, dbSummary, couple = 
     case 'Spending':
       return (
         <>
-          <Slider
-            label="Living costs while working"
-            value={p.annualLivingExpenses}
-            min={0}
-            max={80_000}
-            step={500}
-            format={fmtGBP}
-            onChange={set('annualLivingExpenses')}
-            allowInput
-            help="Your annual non-debt living costs during the working years, in today's money — food, utilities, transport, insurance, leisure, etc. Do not include mortgage or debt repayments; those are entered separately. This amount is inflated each year to keep real purchasing power constant. Annual savings are derived automatically as: net take-home − debt payments − living expenses. Retirement spending is set below, and with a partner so is the spending while one of you is retired and the other works."
-          />
-          <DerivedSavingsReadout derived={derived} />
-          <Slider
-            label="Retirement spending"
-            value={p.targetNetExpenses}
-            min={5_000}
-            max={150_000}
-            step={1_000}
-            format={fmtGBP}
-            onChange={set('targetNetExpenses')}
-            allowInput
-            help="Your desired annual living costs in retirement, in today's money (food, utilities, leisure, etc.) — exclude mortgage and debt payments, which are modelled separately on top of this figure. The model inflates this each year to maintain the same purchasing power. State pension income offsets it before drawing from your pots."
-          />
-          <Slider
-            label="Essential spending"
-            value={Math.min(p.essentialExpenses, p.targetNetExpenses)}
-            min={5_000}
-            max={p.targetNetExpenses}
-            step={500}
-            format={fmtGBP}
-            annotation={(v) =>
-              `${Math.round((100 * v) / (p.targetNetExpenses || 1))}% of target · today's money`
+          <Toggle
+            label="Enter spending as"
+            value={p.spendingItemised ? 'items' : 'totals'}
+            optA={{ value: 'totals', label: 'Totals' }}
+            optB={{ value: 'items', label: 'Items' }}
+            onChange={(v) => {
+              if (v === 'items' && !p.spendingItemised)
+                setMany({
+                  spendingItemised: true,
+                  spendingItems: p.spendingItems?.length ? p.spendingItems : startingItems(p),
+                });
+              // Back to totals: keep the list's totals, and the list for later.
+              if (v === 'totals' && p.spendingItemised)
+                setMany({
+                  spendingItemised: false,
+                  annualLivingExpenses: p.annualLivingExpenses,
+                  targetNetExpenses: p.targetNetExpenses,
+                  essentialExpenses: p.essentialExpenses,
+                });
+            }}
+            help={
+              'Totals: one figure each for living costs while working, retirement spending and essential spending.\n\n' +
+              'Items: list your living costs item by item (bills, food, travel, holidays…). Each item says what it becomes in retirement and whether it is essential, and the totals are worked out from the list. With a partner, each item also says what it is while one of you works.\n\n' +
+              'The list starts from your totals, so switching changes nothing until you edit it. Switching back to totals keeps the list’s totals.'
             }
-            onChange={(v) =>
-              set('essentialExpenses')(Math.max(0, Math.min(v, p.targetNetExpenses)))
-            }
-            allowInput
-            help="The non-negotiable part of your target — housing upkeep, food, utilities, insurance. It is the floor that spending guardrails never cut below (below), and the income an annuity secures when sized to 'Essentials'. Monte Carlo reports how securely it is met for life. In today's money; capped at your target."
           />
-          {couple && (
-            <Toggle
-              label="Spending while one of you works"
-              value={p.spendingWhileOneWorks}
-              optA={{ value: 'working', label: 'Living costs' }}
-              optB={{ value: 'halfway', label: 'Halfway' }}
-              optC={{ value: 'retirement', label: 'Retirement' }}
-              onChange={set('spendingWhileOneWorks')}
-              note={`${fmtGBP(spendingWhileOneWorksAmount(p))} a year in today's money, from the first of you retiring to the second`}
-              help={
-                'What the household spends once one of you has retired and the other still works. Before then it spends your living costs while working; once you have both retired, your retirement spending (both above).\n\n' +
-                "Living costs: nothing changes until you've both retired. Halfway (the default): half the change happens when each of you retires. Retirement: spending drops to the retirement target as soon as the first of you retires.\n\n" +
-                'This matters most when you retire years apart. If the household keeps spending its working-life budget, the extra years of pay go on that spending, so working longer may barely improve the plan.'
-              }
-            />
+          {p.spendingItemised ? (
+            <>
+              <SpendingItemsEditor p={p} set={set} couple={couple} />
+              <DerivedSavingsReadout derived={derived} />
+            </>
+          ) : (
+            <>
+              <Slider
+                label="Living costs while working"
+                value={p.annualLivingExpenses}
+                min={0}
+                max={80_000}
+                step={500}
+                format={fmtGBP}
+                onChange={set('annualLivingExpenses')}
+                allowInput
+                help="Your annual non-debt living costs during the working years, in today's money — food, utilities, transport, insurance, leisure, etc. Do not include mortgage or debt repayments; those are entered separately. This amount is inflated each year to keep real purchasing power constant. Annual savings are derived automatically as: net take-home − debt payments − living expenses. Retirement spending is set below, and with a partner so is the spending while one of you is retired and the other works."
+              />
+              <DerivedSavingsReadout derived={derived} />
+              <Slider
+                label="Retirement spending"
+                value={p.targetNetExpenses}
+                min={5_000}
+                max={150_000}
+                step={1_000}
+                format={fmtGBP}
+                onChange={set('targetNetExpenses')}
+                allowInput
+                help="Your desired annual living costs in retirement, in today's money (food, utilities, leisure, etc.) — exclude mortgage and debt payments, which are modelled separately on top of this figure. The model inflates this each year to maintain the same purchasing power. State pension income offsets it before drawing from your pots."
+              />
+              <Slider
+                label="Essential spending"
+                value={Math.min(p.essentialExpenses, p.targetNetExpenses)}
+                min={5_000}
+                max={p.targetNetExpenses}
+                step={500}
+                format={fmtGBP}
+                annotation={(v) =>
+                  `${Math.round((100 * v) / (p.targetNetExpenses || 1))}% of target · today's money`
+                }
+                onChange={(v) =>
+                  set('essentialExpenses')(Math.max(0, Math.min(v, p.targetNetExpenses)))
+                }
+                allowInput
+                help="The non-negotiable part of your target — housing upkeep, food, utilities, insurance. It is the floor that spending guardrails never cut below (below), and the income an annuity secures when sized to 'Essentials'. Monte Carlo reports how securely it is met for life. In today's money; capped at your target."
+              />
+              {couple && (
+                <Toggle
+                  label="Spending while one of you works"
+                  value={p.spendingWhileOneWorks}
+                  optA={{ value: 'working', label: 'Living costs' }}
+                  optB={{ value: 'halfway', label: 'Halfway' }}
+                  optC={{ value: 'retirement', label: 'Retirement' }}
+                  onChange={set('spendingWhileOneWorks')}
+                  note={`${fmtGBP(spendingWhileOneWorksAmount(p))} a year in today's money, from the first of you retiring to the second`}
+                  help={
+                    'What the household spends once one of you has retired and the other still works. Before then it spends your living costs while working; once you have both retired, your retirement spending (both above).\n\n' +
+                    "Living costs: nothing changes until you've both retired. Halfway (the default): half the change happens when each of you retires. Retirement: spending drops to the retirement target as soon as the first of you retires.\n\n" +
+                    'This matters most when you retire years apart. If the household keeps spending its working-life budget, the extra years of pay go on that spending, so working longer may barely improve the plan.'
+                  }
+                />
+              )}
+            </>
           )}
           <SecHead>Spending guardrails</SecHead>
           <Toggle
@@ -5360,6 +5608,8 @@ function useHistory(initializer) {
     [commit]
   );
   const replace = useCallback((next) => commit(next, null), [commit]);
+  // Set several inputs as one step.
+  const setMany = useCallback((patch) => commit((prev) => ({ ...prev, ...patch }), null), [commit]);
   // Couple mode: set one of the partner's own inputs.
   const setPartner = useCallback(
     (key) => (value) =>
@@ -5370,6 +5620,7 @@ function useHistory(initializer) {
   return {
     state: hist.present,
     set,
+    setMany,
     setPartner,
     replace,
     seal,
@@ -5466,6 +5717,7 @@ export default function App() {
   const {
     state: stored,
     set,
+    setMany,
     setPartner,
     replace: replaceP,
     seal: sealHistory,
@@ -5483,7 +5735,8 @@ export default function App() {
   });
   // The inputs in use: the stored ones with each person's state pension age
   // filled in from the law unless they chose one.
-  const p = useMemo(() => withLegalStatePensionAge(stored), [stored]);
+  // With itemised spending on, the spending totals come from the list.
+  const p = useMemo(() => withSpendingItems(withLegalStatePensionAge(stored)), [stored]);
   const [tabByGroup, setTabByGroup] = useState(FIRST_TABS);
   // The changelog panel, and whether this version is newer than the one last
   // seen on this device (a first visit counts as seen).
@@ -6521,6 +6774,7 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
         tab={shownTab}
         p={scope === 'partner' ? pv : p}
         set={scope === 'partner' ? setPv : set}
+        setMany={setMany}
         couple={hasPartner}
         goTo={goTo}
         derived={derivedSavings}

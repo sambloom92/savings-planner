@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { SPENDING_ITEM_NEW } from './spending.js';
 import {
   DB_NEW_SCHEME,
   DEFAULTS,
@@ -48,6 +49,18 @@ const plan = {
   partnership: 'cohabiting',
   willsToEachOther: false,
   spendingWhileOneWorks: 'working',
+  spendingItemised: true,
+  spendingItems: [
+    { ...SPENDING_ITEM_NEW, label: 'Food', amount: 500, essential: true },
+    {
+      ...SPENDING_ITEM_NEW,
+      label: 'Commuting',
+      amount: 2_400,
+      per: 'year',
+      inRetirement: 'none',
+      whileOneWorks: 'retirement',
+    },
+  ],
   spendingGuardrails: true,
   flexibleRetirement: true,
   lifePolicies: [{ ...LIFE_POLICY_NEW, label: 'Term', lifeOf: 'self', inTrust: false }],
@@ -103,6 +116,8 @@ it('every input is saved, and each has one place', () => {
     assert.ok(itemKeys(SCHEMA.items.db).includes(key), `DB scheme ${key} isn't saved`);
   for (const key of Object.keys(LIFE_POLICY_NEW))
     assert.ok(itemKeys(SCHEMA.items.life).includes(key), `life cover ${key} isn't saved`);
+  for (const key of Object.keys(SPENDING_ITEM_NEW))
+    assert.ok(itemKeys(SCHEMA.items.spending).includes(key), `spending item ${key} isn't saved`);
 });
 
 it('follows the layout of the settings', () => {
@@ -158,6 +173,26 @@ it('writes choices as the words the settings use', () => {
   assert.equal(json.household.protection.lifeCover[0].covers, 'you');
   assert.equal(json.household.events.windfalls[0].on, false);
   assert.deepEqual(json.whatIfOneOfUsDies, { on: true, whoDies: 'you', atAge: 70 });
+  assert.equal(json.household.spending.enterAs, 'items');
+  assert.deepEqual(json.household.spending.items[1], {
+    label: 'Commuting',
+    amount: 2_400,
+    per: 'year',
+    inRetirement: 'none',
+    retirementAmount: 0,
+    essential: false,
+    whileOneOfYouWorks: 'sameAsRetirement',
+  });
+});
+
+it('saves the spending totals alongside the items, for earlier versions', () => {
+  const json = inputsToJson({ ...plan, annualLivingExpenses: 8_400 });
+  assert.equal(json.household.spending.livingCostsWhileWorking, 8_400);
+  assert.equal(inputsToJson(DEFAULTS).household.spending.enterAs, 'totals');
+  // Plans saved before itemised spending enter the totals.
+  const p = inputsFromJson({ schemaVersion: 2, household: { spending: {} } });
+  assert.equal(p.spendingItemised, false);
+  assert.deepEqual(p.spendingItems, []);
 });
 
 it('saves nothing but the schema’s own names', () => {

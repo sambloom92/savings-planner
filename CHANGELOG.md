@@ -8,6 +8,17 @@ Every change to Savings Planner, newest first. Each release is tagged `vX.Y.Z` o
 
 Versions before 1.0.0 are the early history, up to couple mode. Each pull request adds its entry here and bumps the version in `package.json`; the release is tagged automatically when it merges.
 
+## [2.1.0]
+
+### Added
+
+- **Itemised spending** (_Household › Spending_, _Enter spending as_ Items): enter your living costs item by item instead of as one total each for living costs, retirement spending and essential spending. Each item is a month or a year, in today's money, and says:
+  - what it becomes in retirement: the same, a different amount, or nothing. Your retirement spending is the total of these.
+  - whether it's essential. Your essential spending, the guardrails' floor and what an annuity covers when sized to essential spending, is the retirement amount of the essential items.
+  - with a partner, what it is while one of you works: the working amount, halfway, or the retirement amount. This replaces the one household setting, so commuting can carry on while holidays wait for you both to retire.
+- The list starts from your totals, in two items to split up, followed by the Retirement Living Standards' categories (House, Food, Transport, Holidays and leisure, Clothing and personal, Helping others), so switching changes nothing until you edit it. Switching back to totals keeps the list's totals, and the list for later.
+- Saved and copied JSON keeps the totals and adds `household.spending.enterAs` and `household.spending.items`, so plans load in earlier versions with the same totals.
+
 ## [2.0.1]
 
 ### Changed

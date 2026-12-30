@@ -246,6 +246,11 @@ function amortiseYear(balance, monthlyRate, monthlyPayment, monthlyOverpayment =
  *                                             target, 0–1. 0 (the default) keeps living costs
  *                                             until both have retired; 0.5 is halfway; 1
  *                                             switches to the target at the first retirement.
+ *   spendingWhileOneWorksReal?: number|null, - While one partner has retired and the other
+ *                                             works: household spending in today's £, in
+ *                                             place of spendingShiftAtFirstRetirement (for
+ *                                             itemised spending, where each item moves on
+ *                                             its own). null (the default) uses the shift.
  *   death?: {                               - "What if one of us dies?": the person ('self' or
  *     person: string,                         'partner') dies at the start of the year they
  *     age:    number                          would reach `age`; see ukEstate.js.
@@ -354,6 +359,7 @@ export function projectLifecycle(
     willsToEachOther = true,
     survivorSpendingShare = COUPLE_DEFAULTS.survivorSpendingShare,
     spendingShiftAtFirstRetirement = 0,
+    spendingWhileOneWorksReal = null,
     death = null,
     // Couple mode: life insurance policies (see policyInForce).
     lifePolicies = [],
@@ -420,6 +426,11 @@ export function projectLifecycle(
       !(spendingShiftAtFirstRetirement >= 0 && spendingShiftAtFirstRetirement <= 1)
     )
       throw new RangeError('spendingShiftAtFirstRetirement must be in [0, 1]');
+    if (
+      spendingWhileOneWorksReal !== null &&
+      !(typeof spendingWhileOneWorksReal === 'number' && spendingWhileOneWorksReal >= 0)
+    )
+      throw new RangeError('spendingWhileOneWorksReal must be null or a number ≥ 0');
   }
   const couple = partner !== null;
   const people = couple ? [self, partner] : [self];
@@ -1780,7 +1791,7 @@ export function projectLifecycle(
     // Living costs while both work; the retirement target once both have
     // stopped (flexed by any guardrails). In between, while one has retired,
     // spending has moved `spendingShiftAtFirstRetirement` of the way from one
-    // to the other.
+    // to the other (or is spendingWhileOneWorksReal, when given).
     let guardrailAction = 'none';
     let spending;
     if (allRetired) {
@@ -1795,6 +1806,7 @@ export function projectLifecycle(
     } else if (!allWorking && retirement != null) {
       const target = retirement.targetNetAnnualExpenses;
       const real =
+        spendingWhileOneWorksReal ??
         annualLivingExpenses + spendingShiftAtFirstRetirement * (target - annualLivingExpenses);
       spending = round2(real * infl);
     } else {
