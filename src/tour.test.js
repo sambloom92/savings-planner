@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { tourSteps, placeTourCard, shouldOfferTour, markTourSeen } from './tour.js';
+import { tourSteps, tourText, placeTourCard, shouldOfferTour, markTourSeen } from './tour.js';
 
 // ---------------------------------------------------------------------------
 // Minimal test runner
@@ -35,6 +35,7 @@ const memoryStorage = (entries = {}) => {
 };
 
 const app = readFileSync(new URL('./App.jsx', import.meta.url), 'utf8');
+const tourJsx = readFileSync(new URL('./Tour.jsx', import.meta.url), 'utf8');
 
 describe('tourSteps', () => {
   const layouts = [
@@ -95,9 +96,50 @@ describe('tourSteps', () => {
     for (const id of ['plan-for', 'actions']) {
       const s = steps.find((x) => x.id === id);
       assert.equal(s.target, 'menu');
-      assert.match(s.body, /⋯ menu/);
+      assert.match(s.body, /\{⋯\} menu/);
     }
     assert.equal(tourSteps({ mobile: false }).find((s) => s.id === 'actions').target, 'actions');
+  });
+});
+
+describe('tourText', () => {
+  it('splits paragraphs and picks out the names of things on screen', () => {
+    assert.deepEqual(tourText('In {You} › {Personal}, set your age.\n\nThen {Next}'), [
+      [
+        { text: 'In ' },
+        { label: 'You' },
+        { text: ' › ' },
+        { label: 'Personal' },
+        { text: ', set your age.' },
+      ],
+      [{ text: 'Then ' }, { label: 'Next' }],
+    ]);
+  });
+
+  it('leaves plain prose alone', () => {
+    assert.deepEqual(tourText('No labels here'), [[{ text: 'No labels here' }]]);
+  });
+
+  it('every label in every layout names something on screen', () => {
+    for (const couple of [false, true]) {
+      for (const mobile of [false, true]) {
+        for (const step of tourSteps({ couple, mobile })) {
+          for (const para of tourText(step.body)) {
+            for (const { label } of para) {
+              if (!label) continue;
+              const onScreen =
+                app.includes(`'${label}'`) ||
+                app.includes(`>${label}<`) ||
+                app.includes(`${label}\n`) ||
+                tourJsx.includes(`${label}\n`);
+              assert.ok(onScreen, `{${label}} in ${step.id} isn't a label in App.jsx`);
+            }
+            // No stray braces left in the prose
+            for (const { text } of para) assert.ok(!text || !/[{}]/.test(text), step.id);
+          }
+        }
+      }
+    }
   });
 });
 

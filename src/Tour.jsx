@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { placeTourCard } from './tour.js';
+import { placeTourCard, tourText } from './tour.js';
 
 // The guided tour (see tour.js for the steps). Dims the page, rings the part
 // each step describes and puts the step's card beside it. The page underneath
@@ -18,6 +18,21 @@ const findTarget = (name) =>
 const sameRect = (a, b) =>
   a === b ||
   (a && b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height);
+
+// The name of a button or tab, set like a label so it stands out from the prose.
+const labelStyle = {
+  display: 'inline-block',
+  padding: '0 5px',
+  margin: '0 1px',
+  border: '1px solid var(--border-bright)',
+  borderRadius: 4,
+  background: 'var(--bg-input)',
+  color: 'var(--text-primary)',
+  fontFamily: 'var(--font-mono)',
+  fontSize: 11.5,
+  lineHeight: '18px',
+  whiteSpace: 'nowrap',
+};
 
 export function Tour({ steps, onShow, onClose }) {
   const [index, setIndex] = useState(0);
@@ -107,7 +122,7 @@ export function Tour({ steps, onShow, onClose }) {
 
   const ring = step.target ? rect : null;
   const pos = placeTourCard(ring, cardSize ?? { width: 340, height: 200 }, viewport);
-  const paragraphs = step.body.split('\n\n');
+  const paragraphs = tourText(step.body);
   const welcome = index === 0;
 
   const button = (primary) => ({
@@ -203,7 +218,7 @@ export function Tour({ steps, onShow, onClose }) {
           </span>
         </div>
         <div id="tour-body">
-          {paragraphs.map((text, i) => (
+          {paragraphs.map((para, i) => (
             <p
               key={i}
               style={{
@@ -213,7 +228,15 @@ export function Tour({ steps, onShow, onClose }) {
                 margin: i ? '8px 0 0' : 0,
               }}
             >
-              {text}
+              {para.map((piece, j) =>
+                piece.label ? (
+                  <span key={j} style={labelStyle}>
+                    {piece.label}
+                  </span>
+                ) : (
+                  piece.text
+                )
+              )}
             </p>
           ))}
         </div>
