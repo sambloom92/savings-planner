@@ -3374,6 +3374,45 @@ describe('couple mode — spending while one of you works', () => {
     near(row.livingExpenses, 35_000 * 1.03 ** 5);
   });
 
+  it('uses an amount for the years one of you works, when given (itemised spending)', () => {
+    const withAmount = (amount, shift) => {
+      const r = projectLifecycle(
+        {
+          currentAge: 60,
+          retirementAge: 61,
+          currentYear: 2026,
+          grossIncome: 0,
+          employeePensionRate: 0,
+          employerPensionRate: 0,
+          niContributionYears: 35,
+          pensionAccessAge: 55,
+          annualLivingExpenses: 40_000,
+          spendingShiftAtFirstRetirement: shift,
+          spendingWhileOneWorksReal: amount,
+          partner: {
+            currentAge: 50,
+            retirementAge: 60,
+            grossIncome: 30_000,
+            employeePensionRate: 0,
+            employerPensionRate: 0,
+            niContributionYears: 30,
+          },
+        },
+        flat,
+        { pensionBalance: 800_000 },
+        { targetNetAnnualExpenses: 30_000, maxAge: 75 }
+      );
+      return r;
+    };
+    // Below both totals, which no shift can reach.
+    assert.equal(at(withAmount(25_000, 0.5), 65).livingExpenses, 25_000);
+    assert.equal(at(withAmount(25_000, 0.5), 60).livingExpenses, 40_000);
+    assert.equal(at(withAmount(25_000, 0.5), 71).targetNetExpenses, 30_000);
+    // null falls back to the shift.
+    assert.equal(at(withAmount(null, 0.5), 65).livingExpenses, 35_000);
+    assert.throws(() => withAmount(-1, 0.5), RangeError);
+  });
+
   it('works when the retirement target is above living costs', () => {
     const r = projectLifecycle(
       {

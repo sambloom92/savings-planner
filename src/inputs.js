@@ -170,6 +170,11 @@ export const DEFAULTS = {
   // Household spending while one of you has retired and the other works:
   // 'working' (living costs), 'halfway' or 'retirement' (the retirement target).
   spendingWhileOneWorks: 'halfway',
+  // Itemised spending (Household > Spending): when on, living costs, retirement
+  // spending, essential spending and spending while one of you works come from
+  // the list (see spending.js; SPENDING_ITEM_NEW for an item's fields).
+  spendingItemised: false,
+  spendingItems: [],
   annuityOwner: 'self', // whose pension buys the annuity
   // "What if one of us dies?" on the deterministic chart.
   deathScenario: { enabled: false, person: 'partner', age: 80 },
@@ -314,6 +319,20 @@ const LIFE_FIELDS = [
   ['paysTowards', 'payTo'],
 ];
 
+const SPENDING_ITEM_FIELDS = [
+  ['label', 'label'],
+  ['amount', 'amount'],
+  ['per', 'per'],
+  ['inRetirement', 'inRetirement'],
+  ['retirementAmount', 'retirementAmount'],
+  ['essential', 'essential'],
+  [
+    'whileOneOfYouWorks',
+    'whileOneWorks',
+    renamed({ working: 'sameAsWorking', retirement: 'sameAsRetirement' }),
+  ],
+];
+
 const PERSON_FIELDS = [
   ['personal.currentAge', 'currentAge'],
   ['personal.sex', 'sex'],
@@ -354,6 +373,8 @@ const SHARED_FIELDS = [
     'spendingWhileOneWorks',
     renamed({ working: 'livingCosts', retirement: 'retirementSpending' }),
   ],
+  ['household.spending.enterAs', 'spendingItemised', choice('items', 'totals')],
+  ['household.spending.items', 'spendingItems', list(SPENDING_ITEM_FIELDS)],
   ['household.spending.guardrails.on', 'spendingGuardrails'],
   ['household.spending.guardrails.ceilingPct', 'spendingCeilingPct'],
   ['household.spending.guardrails.sensitivity', 'guardrailSensitivity'],
@@ -427,7 +448,13 @@ const SHARED_FIELDS = [
 export const SCHEMA = {
   person: PERSON_FIELDS.map(([path, key, codec = same]) => [path, key, codec]),
   shared: SHARED_FIELDS.map(([path, key, codec = same]) => [path, key, codec]),
-  items: { event: EVENT_FIELDS, hours: HOURS_FIELDS, db: DB_FIELDS, life: LIFE_FIELDS },
+  items: {
+    event: EVENT_FIELDS,
+    hours: HOURS_FIELDS,
+    db: DB_FIELDS,
+    life: LIFE_FIELDS,
+    spending: SPENDING_ITEM_FIELDS,
+  },
 };
 
 function setPath(obj, path, value) {
