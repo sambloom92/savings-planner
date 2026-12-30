@@ -8,6 +8,15 @@ Every change to Savings Planner, newest first. Each release is tagged `vX.Y.Z` o
 
 Versions before 1.0.0 are the early history, up to couple mode. Each pull request adds its entry here and bumps the version in `package.json`; the release is tagged automatically when it merges.
 
+## [2.2.0]
+
+### Added
+
+- **Tutorial**: a one-minute guided tour for first-time users. It points at each part of the page in turn and says what it's for: planning on your own or with a partner, the settings groups, where to start (_You › Personal_, then _You › Pension_ and _You › Savings_), _Household › Spending_, the results, the chart and the ways to view it, Deterministic and Monte Carlo, and undo and saving. Names of buttons and tabs are set as labels so they stand out.
+  - It's offered on a first visit, when no plan is saved on this device, and you can take it again from **Tour** at the bottom of the page (the ⋯ menu on a phone).
+  - It fits the layout: on a phone it points at the ⋯ menu for what lives there, and with a partner it covers the Partner settings and the Together / Just me switch.
+  - It only opens settings tabs to show them; it never changes your plan.
+
 ## [2.1.0]
 
 ### Added

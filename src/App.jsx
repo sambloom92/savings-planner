@@ -45,6 +45,8 @@ import { illustrativeAnnuityRate } from './ukAnnuity.js';
 import { DB_CONSTANTS, dbPaymentFactor } from './ukDefinedBenefit.js';
 import { lifeExpectancy, survivalToAge } from './ukMortality.js';
 import { parseChangelog, parseRoadmap, inlineTokens } from './changelog.js';
+import { Tour, TourButton } from './Tour.jsx';
+import { tourSteps, shouldOfferTour, markTourSeen } from './tour.js';
 import changelogMarkdown from '../CHANGELOG.md?raw';
 import roadmapMarkdown from '../ROADMAP.md?raw';
 import packageJson from '../package.json';
@@ -578,6 +580,7 @@ const compactIconButton = {
 function CompactSummary({ items, onOpen, tag }) {
   return (
     <button
+      data-tour="results"
       onClick={onOpen}
       aria-label="Show full results"
       style={{
@@ -990,6 +993,7 @@ function ScopeSwitch({ scope, onChange, couple }) {
     <div
       role="tablist"
       aria-label="Settings"
+      data-tour="settings-groups"
       style={{
         display: 'flex',
         gap: 4,
@@ -5646,9 +5650,10 @@ function isTextEntry(el) {
 }
 
 // A small switch in the header: one of a few options, the chosen one highlighted.
-function HeaderSwitch({ label, options, value, onChange }) {
+function HeaderSwitch({ label, options, value, onChange, tour }) {
   return (
     <div
+      data-tour={tour}
       style={{
         display: 'flex',
         borderRadius: 5,
@@ -5815,6 +5820,29 @@ export default function App() {
   const [detailPick, setDetailPick] = useState(null);
   const closeSheet = useCallback(() => setSheet(null), []);
   const closeDetail = useCallback(() => setDetailPick(null), []);
+  // The guided tour: offered on a first visit, and from Tour in the footer
+  // (the ⋯ menu on a phone).
+  const [tourOpen, setTourOpen] = useState(() => shouldOfferTour(localStorage));
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    markTourSeen(localStorage);
+  }, []);
+  // A tour step opens the settings tab it describes.
+  const showForTour = useCallback(({ scope: toScope, tab }) => {
+    setEditScope(toScope);
+    setTabByGroup((t) => ({ ...t, [tabGroup(toScope)]: tab }));
+  }, []);
+  const startTour = useCallback(() => {
+    setSheet(null);
+    setDetailPick(null);
+    setInfoPanel(null);
+    setTourOpen(true);
+  }, []);
+  const tourStepList = useMemo(
+    () => tourSteps({ couple: hasPartner, mobile }),
+    [hasPartner, mobile]
+  );
+  const tour = tourOpen && <Tour steps={tourStepList} onShow={showForTour} onClose={closeTour} />;
 
   // Persist inputs to localStorage whenever they change
   useEffect(() => {
@@ -6446,6 +6474,7 @@ export default function App() {
       {/* Household: on your own, or with a partner */}
       <HeaderSwitch
         label="Plan for"
+        tour="plan-for"
         value={p.householdMode}
         onChange={set('householdMode')}
         options={[
@@ -6512,119 +6541,125 @@ export default function App() {
         title="Nominal vs real"
         text="Nominal: all figures shown in future pounds (the actual cash amounts at each age). Real: figures are adjusted for inflation and expressed in today's purchasing power, so you can compare values across different ages on a like-for-like basis. Uses the inflation rate set in Assumptions › Economy."
       />
+      {/* How the chart shows the money (pointed at by the tour) */}
       <div
-        style={{
-          display: 'flex',
-          borderRadius: 5,
-          overflow: 'hidden',
-          border: '1px solid var(--border-bright)',
-        }}
+        data-tour="view"
+        style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'inherit' }}
       >
-        {['Nominal', 'Real'].map((opt) => {
-          const active = realTerms ? opt === 'Real' : opt === 'Nominal';
-          return (
-            <button
-              key={opt}
-              onClick={() => setRealTerms(opt === 'Real')}
-              style={{
-                padding: '4px 12px',
-                background: active ? 'var(--accent-gold)' : 'transparent',
-                color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
-                border: 'none',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                fontWeight: 600,
-                letterSpacing: '0.08em',
-                transition: 'all 0.15s',
-              }}
-            >
-              {opt}
-            </button>
-          );
-        })}
-      </div>
-      <HelpTip
-        title="Linear vs log scale"
-        text="Linear: y-axis uses a linear scale — equal distances represent equal pound amounts. Log: y-axis uses a logarithmic scale — equal distances represent equal percentage growth, making early portfolio growth more visible."
-      />
-      <div
-        style={{
-          display: 'flex',
-          borderRadius: 5,
-          overflow: 'hidden',
-          border: '1px solid var(--border-bright)',
-        }}
-      >
-        {['Lin', 'Log'].map((opt) => {
-          const active = logScale ? opt === 'Log' : opt === 'Lin';
-          return (
-            <button
-              key={opt}
-              onClick={() => setLogScale(opt === 'Log')}
-              style={{
-                padding: '4px 12px',
-                background: active ? 'var(--accent-gold)' : 'transparent',
-                color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
-                border: 'none',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                fontWeight: 600,
-                letterSpacing: '0.08em',
-                transition: 'all 0.15s',
-              }}
-            >
-              {opt}
-            </button>
-          );
-        })}
-      </div>
-      <HelpTip
-        title="All balances vs available funds"
-        text="All balances: the chart shows your whole pot — pension + ISA + GIA — at every age. Available funds: shows only money you could actually spend at that age. Your defined-contribution pension is excluded before your pension access age (set in each person’s Pension tab), because it's locked until then; ISA and GIA count throughout.
+        <div
+          style={{
+            display: 'flex',
+            borderRadius: 5,
+            overflow: 'hidden',
+            border: '1px solid var(--border-bright)',
+          }}
+        >
+          {['Nominal', 'Real'].map((opt) => {
+            const active = realTerms ? opt === 'Real' : opt === 'Nominal';
+            return (
+              <button
+                key={opt}
+                onClick={() => setRealTerms(opt === 'Real')}
+                style={{
+                  padding: '4px 12px',
+                  background: active ? 'var(--accent-gold)' : 'transparent',
+                  color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10,
+                  fontWeight: 600,
+                  letterSpacing: '0.08em',
+                  transition: 'all 0.15s',
+                }}
+              >
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+        <HelpTip
+          title="Linear vs log scale"
+          text="Linear: y-axis uses a linear scale — equal distances represent equal pound amounts. Log: y-axis uses a logarithmic scale — equal distances represent equal percentage growth, making early portfolio growth more visible."
+        />
+        <div
+          style={{
+            display: 'flex',
+            borderRadius: 5,
+            overflow: 'hidden',
+            border: '1px solid var(--border-bright)',
+          }}
+        >
+          {['Lin', 'Log'].map((opt) => {
+            const active = logScale ? opt === 'Log' : opt === 'Lin';
+            return (
+              <button
+                key={opt}
+                onClick={() => setLogScale(opt === 'Log')}
+                style={{
+                  padding: '4px 12px',
+                  background: active ? 'var(--accent-gold)' : 'transparent',
+                  color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10,
+                  fontWeight: 600,
+                  letterSpacing: '0.08em',
+                  transition: 'all 0.15s',
+                }}
+              >
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+        <HelpTip
+          title="All balances vs available funds"
+          text="All balances: the chart shows your whole pot — pension + ISA + GIA — at every age. Available funds: shows only money you could actually spend at that age. Your defined-contribution pension is excluded before your pension access age (set in each person’s Pension tab), because it's locked until then; ISA and GIA count throughout.
 
 Two other age gates matter for what you can actually rely on, both marked on the chart:
 • State pension — this is age-gated income, not a spendable balance, so it doesn't appear in either view. It only starts at your state pension age, and from then on it reduces how much you draw from your pots. Before that age you're on your own funds.
 • Windfalls — any you've added arrive at a set age. A future windfall isn't part of your funds until it lands (the balance simply steps up at that age), so it can't help with a shortfall before then.
 
 Use Available funds to see whether an early-retirement plan can bridge the gap until the pension unlocks and these other sources kick in — the total-balance view can look healthy while your spendable money has run out."
-      />
-      <div
-        style={{
-          display: 'flex',
-          borderRadius: 5,
-          overflow: 'hidden',
-          border: '1px solid var(--border-bright)',
-        }}
-      >
-        {[
-          { label: 'All', value: 'all' },
-          { label: 'Available', value: 'available' },
-        ].map(({ label, value }) => {
-          const active = fundsView === value;
-          return (
-            <button
-              key={value}
-              onClick={() => setFundsView(value)}
-              style={{
-                padding: '4px 12px',
-                background: active ? 'var(--accent-gold)' : 'transparent',
-                color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
-                border: 'none',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                fontWeight: 600,
-                letterSpacing: '0.08em',
-                transition: 'all 0.15s',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {label}
-            </button>
-          );
-        })}
+        />
+        <div
+          style={{
+            display: 'flex',
+            borderRadius: 5,
+            overflow: 'hidden',
+            border: '1px solid var(--border-bright)',
+          }}
+        >
+          {[
+            { label: 'All', value: 'all' },
+            { label: 'Available', value: 'available' },
+          ].map(({ label, value }) => {
+            const active = fundsView === value;
+            return (
+              <button
+                key={value}
+                onClick={() => setFundsView(value)}
+                style={{
+                  padding: '4px 12px',
+                  background: active ? 'var(--accent-gold)' : 'transparent',
+                  color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10,
+                  fontWeight: 600,
+                  letterSpacing: '0.08em',
+                  transition: 'all 0.15s',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </>
   );
@@ -7012,6 +7047,7 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
   const chartSwitcher = (
     <>
       <div
+        data-tour="chart-switcher"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -8016,6 +8052,7 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
               {chartSwitcher}
               <button
+                data-tour="menu"
                 onClick={() => setSheet('menu')}
                 aria-label="View options, undo and scenario actions"
                 style={compactIconButton}
@@ -8041,6 +8078,7 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
           >
             {/* Chart pane — always in view */}
             <section
+              data-tour="chart"
               style={{
                 flex: landscape ? '1 1 58%' : '0 0 auto',
                 minWidth: 0,
@@ -8053,6 +8091,7 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
 
             {/* Inputs pane — the only part that scrolls */}
             <section
+              data-tour="settings"
               style={{
                 flex: landscape ? '0 0 42%' : '1 1 auto',
                 minWidth: 0,
@@ -8129,6 +8168,8 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
                     openRoadmap();
                   }}
                 />
+                <span style={{ margin: '0 10px', color: 'var(--text-muted)' }}>·</span>
+                <TourButton onClick={startTour} />
               </div>
             </Sheet>
           )}
@@ -8178,6 +8219,7 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
               <YearDetailPanel row={detailRow} mobile />
             </Sheet>
           )}
+          {tour}
         </div>
       </CompactContext.Provider>
     );
@@ -8242,6 +8284,7 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         {/* ── Sidebar ── */}
         <aside
+          data-tour="settings"
           style={{
             width: 310,
             flexShrink: 0,
@@ -8294,6 +8337,7 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
 
           {/* Footer actions */}
           <div
+            data-tour="actions"
             style={{
               padding: '12px 20px',
               borderTop: '1px solid var(--border)',
@@ -8311,10 +8355,11 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
         <main style={{ flex: 1, padding: '22px 28px', overflowY: 'auto', minWidth: 0 }}>
           {errorBanner}
 
-          {statCards}
+          <div data-tour="results">{statCards}</div>
 
           {/* Chart */}
           <div
+            data-tour="chart"
             style={{
               background: 'var(--bg-panel)',
               border: '1px solid var(--border)',
@@ -8428,6 +8473,7 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
       >
         <VersionButton onClick={openChangelog} unseen={versionUnseen} />
         <RoadmapButton onClick={openRoadmap} />
+        <TourButton onClick={startTour} />
         <a
           href="https://github.com/sambloom92/savings-planner"
           target="_blank"
@@ -8450,6 +8496,7 @@ Use Available funds to see whether an early-retirement plan can bridge the gap u
           <InfoPanelContent tab={infoPanel} onTab={setInfoPanel} />
         </Dialog>
       )}
+      {tour}
     </div>
   );
 }
