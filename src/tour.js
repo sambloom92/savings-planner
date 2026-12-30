@@ -101,16 +101,32 @@ export function tourSteps({ couple = false, mobile = false } = {}) {
       title: 'Your money, year by year',
       body:
         'Along the bottom is your age. Your pension, ISA and GIA are stacked above the ' +
-        'line, and your mortgage and other debts below it. They grow while you work and ' +
-        'shrink as you live on them in retirement: if they reach zero before the end, ' +
-        'your money has run out. The upright lines mark when you retire and when your ' +
-        'state pension starts, and the dashed one is the pot the 4% rule says you’d need.\n\n' +
-        '{Real} shows everything in today’s money, and {Available} leaves out a pension ' +
-        'you can’t take yet' +
-        (mobile ? ` (both in ${menu.replace(' at the top', '')}). ` : '. ') +
+        'zero line, and your mortgage and other debts below it. They grow while you work ' +
+        'and shrink as you live on them in retirement: if they reach zero before the end, ' +
+        'your money has run out. ' +
         (mobile
           ? 'Tap a year to see its income, tax and spending.'
-          : 'Point at a year to see its income, tax and spending.'),
+          : 'Point at a year to see its income, tax and spending.') +
+        '\n\n' +
+        'The upright dashed lines mark when ' +
+        (couple ? 'each of you retires and when each state' : 'you retire and when your state') +
+        ' pension starts. The level dashed line is the 4% rule, a rule of thumb ' +
+        'that you need about 25 times your yearly spending to retire. It’s there to ' +
+        'compare against: this plan works through each year instead, with your tax, ' +
+        'your state pension and when each pot can be used.',
+    },
+    {
+      id: 'view',
+      target: mobile ? 'menu' : 'view',
+      title: 'Ways to see it',
+      body:
+        '{Nominal} shows the pounds you’d have in each year. {Real} takes off ' +
+        'inflation to show them in today’s money, which is easier to compare with what ' +
+        'things cost now.\n\n' +
+        '{All} counts every pot. {Available} leaves out a pension until you can take it, ' +
+        'to check you can bridge the gap if you retire early. {Lin} and {Log} change the ' +
+        'scale up the side.' +
+        (mobile ? `\n\nThese are in ${menu}.` : ''),
     },
     {
       id: 'monte-carlo',

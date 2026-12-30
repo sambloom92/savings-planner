@@ -6541,119 +6541,125 @@ export default function App() {
         title="Nominal vs real"
         text="Nominal: all figures shown in future pounds (the actual cash amounts at each age). Real: figures are adjusted for inflation and expressed in today's purchasing power, so you can compare values across different ages on a like-for-like basis. Uses the inflation rate set in Assumptions › Economy."
       />
+      {/* How the chart shows the money (pointed at by the tour) */}
       <div
-        style={{
-          display: 'flex',
-          borderRadius: 5,
-          overflow: 'hidden',
-          border: '1px solid var(--border-bright)',
-        }}
+        data-tour="view"
+        style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'inherit' }}
       >
-        {['Nominal', 'Real'].map((opt) => {
-          const active = realTerms ? opt === 'Real' : opt === 'Nominal';
-          return (
-            <button
-              key={opt}
-              onClick={() => setRealTerms(opt === 'Real')}
-              style={{
-                padding: '4px 12px',
-                background: active ? 'var(--accent-gold)' : 'transparent',
-                color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
-                border: 'none',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                fontWeight: 600,
-                letterSpacing: '0.08em',
-                transition: 'all 0.15s',
-              }}
-            >
-              {opt}
-            </button>
-          );
-        })}
-      </div>
-      <HelpTip
-        title="Linear vs log scale"
-        text="Linear: y-axis uses a linear scale — equal distances represent equal pound amounts. Log: y-axis uses a logarithmic scale — equal distances represent equal percentage growth, making early portfolio growth more visible."
-      />
-      <div
-        style={{
-          display: 'flex',
-          borderRadius: 5,
-          overflow: 'hidden',
-          border: '1px solid var(--border-bright)',
-        }}
-      >
-        {['Lin', 'Log'].map((opt) => {
-          const active = logScale ? opt === 'Log' : opt === 'Lin';
-          return (
-            <button
-              key={opt}
-              onClick={() => setLogScale(opt === 'Log')}
-              style={{
-                padding: '4px 12px',
-                background: active ? 'var(--accent-gold)' : 'transparent',
-                color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
-                border: 'none',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                fontWeight: 600,
-                letterSpacing: '0.08em',
-                transition: 'all 0.15s',
-              }}
-            >
-              {opt}
-            </button>
-          );
-        })}
-      </div>
-      <HelpTip
-        title="All balances vs available funds"
-        text="All balances: the chart shows your whole pot — pension + ISA + GIA — at every age. Available funds: shows only money you could actually spend at that age. Your defined-contribution pension is excluded before your pension access age (set in each person’s Pension tab), because it's locked until then; ISA and GIA count throughout.
+        <div
+          style={{
+            display: 'flex',
+            borderRadius: 5,
+            overflow: 'hidden',
+            border: '1px solid var(--border-bright)',
+          }}
+        >
+          {['Nominal', 'Real'].map((opt) => {
+            const active = realTerms ? opt === 'Real' : opt === 'Nominal';
+            return (
+              <button
+                key={opt}
+                onClick={() => setRealTerms(opt === 'Real')}
+                style={{
+                  padding: '4px 12px',
+                  background: active ? 'var(--accent-gold)' : 'transparent',
+                  color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10,
+                  fontWeight: 600,
+                  letterSpacing: '0.08em',
+                  transition: 'all 0.15s',
+                }}
+              >
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+        <HelpTip
+          title="Linear vs log scale"
+          text="Linear: y-axis uses a linear scale — equal distances represent equal pound amounts. Log: y-axis uses a logarithmic scale — equal distances represent equal percentage growth, making early portfolio growth more visible."
+        />
+        <div
+          style={{
+            display: 'flex',
+            borderRadius: 5,
+            overflow: 'hidden',
+            border: '1px solid var(--border-bright)',
+          }}
+        >
+          {['Lin', 'Log'].map((opt) => {
+            const active = logScale ? opt === 'Log' : opt === 'Lin';
+            return (
+              <button
+                key={opt}
+                onClick={() => setLogScale(opt === 'Log')}
+                style={{
+                  padding: '4px 12px',
+                  background: active ? 'var(--accent-gold)' : 'transparent',
+                  color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10,
+                  fontWeight: 600,
+                  letterSpacing: '0.08em',
+                  transition: 'all 0.15s',
+                }}
+              >
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+        <HelpTip
+          title="All balances vs available funds"
+          text="All balances: the chart shows your whole pot — pension + ISA + GIA — at every age. Available funds: shows only money you could actually spend at that age. Your defined-contribution pension is excluded before your pension access age (set in each person’s Pension tab), because it's locked until then; ISA and GIA count throughout.
 
 Two other age gates matter for what you can actually rely on, both marked on the chart:
 • State pension — this is age-gated income, not a spendable balance, so it doesn't appear in either view. It only starts at your state pension age, and from then on it reduces how much you draw from your pots. Before that age you're on your own funds.
 • Windfalls — any you've added arrive at a set age. A future windfall isn't part of your funds until it lands (the balance simply steps up at that age), so it can't help with a shortfall before then.
 
 Use Available funds to see whether an early-retirement plan can bridge the gap until the pension unlocks and these other sources kick in — the total-balance view can look healthy while your spendable money has run out."
-      />
-      <div
-        style={{
-          display: 'flex',
-          borderRadius: 5,
-          overflow: 'hidden',
-          border: '1px solid var(--border-bright)',
-        }}
-      >
-        {[
-          { label: 'All', value: 'all' },
-          { label: 'Available', value: 'available' },
-        ].map(({ label, value }) => {
-          const active = fundsView === value;
-          return (
-            <button
-              key={value}
-              onClick={() => setFundsView(value)}
-              style={{
-                padding: '4px 12px',
-                background: active ? 'var(--accent-gold)' : 'transparent',
-                color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
-                border: 'none',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10,
-                fontWeight: 600,
-                letterSpacing: '0.08em',
-                transition: 'all 0.15s',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {label}
-            </button>
-          );
-        })}
+        />
+        <div
+          style={{
+            display: 'flex',
+            borderRadius: 5,
+            overflow: 'hidden',
+            border: '1px solid var(--border-bright)',
+          }}
+        >
+          {[
+            { label: 'All', value: 'all' },
+            { label: 'Available', value: 'available' },
+          ].map(({ label, value }) => {
+            const active = fundsView === value;
+            return (
+              <button
+                key={value}
+                onClick={() => setFundsView(value)}
+                style={{
+                  padding: '4px 12px',
+                  background: active ? 'var(--accent-gold)' : 'transparent',
+                  color: active ? 'var(--accent-gold-text)' : 'var(--text-muted)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 10,
+                  fontWeight: 600,
+                  letterSpacing: '0.08em',
+                  transition: 'all 0.15s',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </>
   );
